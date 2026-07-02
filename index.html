@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Data Types — Interactive 3D Mind Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #06070d;
+    --bg-2: #0b0e1a;
+    --panel: rgba(12,15,26,0.72);
+    --panel-border: rgba(255,255,255,0.08);
+    --ink: #eef0f6;
+    --ink-dim: #9aa1b5;
+    --root: #f4f1ea;
+    --structured: #d946ef;
+    --semi: #38a3ff;
+    --unstructured: #17c9a8;
+    --pipeline: #f5923e;
+    --radius: 14px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background: radial-gradient(ellipse at 30% 20%, #0d1024 0%, #06070d 55%, #030307 100%);
+    color: var(--ink);
+    font-family:'Inter', sans-serif;
+    overflow:hidden;
+  }
+  #canvas-wrap{ position:fixed; inset:0; }
+  canvas{ display:block; }
+
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color: var(--ink-dim);
+  }
+
+  #hud{
+    position:fixed; inset:0; pointer-events:none;
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding: 22px;
+    z-index:5;
+  }
+  #hud > * { pointer-events:auto; }
+
+  .top-row{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+
+  #title-card{
+    background: var(--panel);
+    border:1px solid var(--panel-border);
+    backdrop-filter: blur(14px);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    max-width: 360px;
+  }
+  #title-card h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size: 22px;
+    margin: 4px 0 6px 0;
+    letter-spacing:-0.01em;
+    background: linear-gradient(90deg, var(--structured), var(--semi) 40%, var(--unstructured) 70%, var(--pipeline));
+    -webkit-background-clip: text;
+    background-clip:text;
+    color: transparent;
+  }
+  #title-card p{
+    margin:0; font-size:12.5px; color:var(--ink-dim); line-height:1.5;
+  }
+
+  #right-controls{ display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+
+  #search-box{
+    background: var(--panel);
+    border:1px solid var(--panel-border);
+    backdrop-filter: blur(14px);
+    border-radius: 999px;
+    padding: 9px 16px;
+    display:flex; align-items:center; gap:8px;
+    width:230px;
+  }
+  #search-box svg{ flex:none; opacity:0.6; }
+  #search-box input{
+    background:none; border:none; outline:none; color:var(--ink);
+    font-family:'Inter'; font-size:13px; width:100%;
+  }
+  #search-box input::placeholder{ color: var(--ink-dim); }
+
+  #legend{
+    background: var(--panel);
+    border:1px solid var(--panel-border);
+    backdrop-filter: blur(14px);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    display:flex; flex-direction:column; gap:8px;
+    min-width:200px;
+  }
+  .legend-item{
+    display:flex; align-items:center; gap:9px;
+    font-size:12.5px; cursor:pointer;
+    padding:3px 4px; border-radius:8px;
+    transition: background .15s ease, opacity .15s ease;
+    user-select:none;
+  }
+  .legend-item:hover{ background: rgba(255,255,255,0.06); }
+  .legend-item.off{ opacity:0.35; }
+  .dot{ width:10px; height:10px; border-radius:50%; flex:none; box-shadow:0 0 10px 1px currentColor; }
+
+  .btn-row{ display:flex; gap:8px; }
+  .icon-btn{
+    background: var(--panel);
+    border:1px solid var(--panel-border);
+    backdrop-filter: blur(14px);
+    border-radius:10px;
+    width:36px; height:36px;
+    display:flex; align-items:center; justify-content:center;
+    color: var(--ink); cursor:pointer;
+    transition: background .15s ease, transform .15s ease;
+  }
+  .icon-btn:hover{ background: rgba(255,255,255,0.1); }
+  .icon-btn.active{ color: var(--pipeline); border-color: rgba(245,146,62,0.5); }
+
+  #bottom-row{ display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+
+  #hint{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px; color: var(--ink-dim);
+    background: var(--panel);
+    border:1px solid var(--panel-border);
+    backdrop-filter: blur(14px);
+    padding:8px 14px; border-radius:999px;
+  }
+
+  #info-panel{
+    background: var(--panel);
+    border:1px solid var(--panel-border);
+    backdrop-filter: blur(16px);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    width: 300px;
+    max-width: 80vw;
+    transform: translateY(12px);
+    opacity:0;
+    pointer-events:none;
+    transition: transform .25s ease, opacity .25s ease;
+  }
+  #info-panel.show{ transform: translateY(0); opacity:1; pointer-events:auto; }
+  #info-breadcrumb{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10.5px; color: var(--ink-dim);
+    margin-bottom:8px; line-height:1.6; word-break:break-word;
+  }
+  #info-title{
+    font-family:'Space Grotesk', sans-serif; font-weight:600;
+    font-size:18px; margin:0 0 4px 0;
+  }
+  #info-meta{ font-size:12px; color:var(--ink-dim); }
+
+  .node-toggle{
+    width:22px; height:22px; border-radius:50%;
+    background: rgba(8,10,18,0.75);
+    border:1px solid rgba(255,255,255,0.35);
+    color:#fff; font-family:'JetBrains Mono', monospace; font-weight:700; font-size:14px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; pointer-events:auto; user-select:none;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    transition: background .15s ease, transform .15s ease, border-color .15s ease;
+  }
+  .node-toggle:hover{ background: rgba(255,255,255,0.22); transform:scale(1.18); border-color: rgba(255,255,255,0.7); }
+  .node-toggle:active{ transform:scale(0.94); }
+
+  .node-tooltip{
+    position:fixed; pointer-events:none; z-index:20;
+    font-family:'Inter'; font-size:12.5px; font-weight:500;
+    background: rgba(10,12,20,0.92);
+    border:1px solid rgba(255,255,255,0.14);
+    padding:6px 11px; border-radius:8px;
+    color:var(--ink);
+    transform: translate(-50%, -140%);
+    white-space:nowrap;
+    display:none;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+  }
+
+  #loading{
+    position:fixed; inset:0; z-index:50; background: var(--bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    transition: opacity .5s ease;
+  }
+  #loading .spin{
+    width:34px; height:34px; border-radius:50%;
+    border:2px solid rgba(255,255,255,0.12);
+    border-top-color: var(--semi);
+    animation: spin 0.9s linear infinite;
+  }
+  #loading span{ font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--ink-dim); letter-spacing:.08em; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  @media (max-width: 680px){
+    #title-card{ max-width: 220px; padding:10px 14px; }
+    #title-card h1{ font-size:17px; }
+    #title-card p{ display:none; }
+    #search-box{ width:150px; }
+    #legend{ min-width:150px; }
+    #info-panel{ width: 230px; padding:14px; }
+  }
+
+  :focus-visible{ outline: 2px solid var(--semi); outline-offset:2px; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="spin"></div>
+  <span>ASSEMBLING DATA GALAXY…</span>
+</div>
+
+<div id="canvas-wrap"></div>
+
+<div id="hud">
+  <div class="top-row">
+    <div id="title-card">
+      <div class="eyebrow">Interactive 3D Mind Map</div>
+      <h1>AI Data Types</h1>
+      <p>Structured, semi-structured &amp; unstructured data, and the pipeline that turns them into predictions. Drag to explore.</p>
+    </div>
+
+    <div id="right-controls">
+      <div id="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search-input" type="text" placeholder="Search nodes…" />
+      </div>
+      <div id="legend">
+        <div class="legend-item" data-branch="structured"><span class="dot" style="background:var(--structured); color:var(--structured);"></span>Structured Data</div>
+        <div class="legend-item" data-branch="semi"><span class="dot" style="background:var(--semi); color:var(--semi);"></span>Semi‑Structured Data</div>
+        <div class="legend-item" data-branch="unstructured"><span class="dot" style="background:var(--unstructured); color:var(--unstructured);"></span>Unstructured Data</div>
+        <div class="legend-item" data-branch="pipeline"><span class="dot" style="background:var(--pipeline); color:var(--pipeline);"></span>AI Pipeline (sequence)</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom-row">
+    <div id="hint">drag → rotate · scroll → zoom · click a node → inspect · +/− → expand/collapse</div>
+
+    <div id="info-panel">
+      <div id="info-breadcrumb">—</div>
+      <h3 id="info-title">Select a node</h3>
+      <div id="info-meta">Click any sphere, cube or gem in the scene.</div>
+    </div>
+
+    <div class="btn-row">
+      <div class="icon-btn active" id="btn-rotate" title="Toggle auto-rotate">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+      </div>
+      <div class="icon-btn" id="btn-reset" title="Reset view">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 3v6h6"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="node-tooltip" id="tooltip"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ----------------------------------------------------------------------
+   1. DATA — straight from the mind map
+---------------------------------------------------------------------- */
+const COLORS = {
+  root: 0xf4f1ea,
+  structured: 0xd946ef,
+  semi: 0x38a3ff,
+  unstructured: 0x17c9a8,
+  pipeline: 0xf5923e
+};
+
+const leaf = (name) => ({ name });
+
+const DATA = {
+  name: "AI Data Types",
+  type: "root",
+  children: [
+    {
+      name: "Structured Data", type: "branch", branch: "structured",
+      children: [
+        { name: "Definition", type: "category", children: [ leaf("Fixed schema with rows and columns") ] },
+        { name: "Importance in AI", type: "category", children: [
+          leaf("Easy to analyze"), leaf("Fast querying"),
+          leaf("Suitable for Machine Learning"), leaf("Business analytics and prediction")
+        ]},
+        { name: "Examples", type: "category", children: [
+          leaf("Student records"), leaf("Employee database"),
+          leaf("Bank transactions"), leaf("Sales table")
+        ]},
+        { name: "Preprocessing / Feature Extraction", type: "category", children: [
+          leaf("Handle missing values"), leaf("Remove duplicates"),
+          leaf("Normalize or standardize data"), leaf("Encode categorical values"),
+          leaf("Feature selection"), leaf("Scale numeric features")
+        ]}
+      ]
+    },
+    {
+      name: "Semi-Structured Data", type: "branch", branch: "semi",
+      children: [
+        { name: "Definition", type: "category", children: [ leaf("Flexible schema using tags or key-value pairs") ] },
+        { name: "Importance in AI", type: "category", children: [
+          leaf("Supports APIs and web applications"), leaf("Used in IoT and cloud systems"),
+          leaf("Preserves relationships between data")
+        ]},
+        { name: "Examples", type: "category", children: [
+          leaf("JSON"), leaf("XML"), leaf("HTML"), leaf("Email messages")
+        ]},
+        { name: "Preprocessing / Feature Extraction", type: "category", children: [
+          leaf("Parse JSON/XML"), leaf("Extract keys and values"),
+          leaf("Flatten nested objects"), leaf("Handle missing fields"),
+          leaf("Convert to tabular format"), leaf("Create metadata features")
+        ]}
+      ]
+    },
+    {
+      name: "Unstructured Data", type: "branch", branch: "unstructured",
+      children: [
+        { name: "Definition", type: "category", children: [ leaf("No predefined format or schema") ] },
+        { name: "Importance in AI", type: "category", children: [
+          leaf("Richest information source"), leaf("Used in NLP, Computer Vision, Speech Recognition"),
+          leaf("Powers chatbots and recommendation systems")
+        ]},
+        { name: "Examples", type: "category", children: [
+          leaf("Text documents"), leaf("Images"), leaf("Videos"),
+          leaf("Audio"), leaf("PDFs"), leaf("Social media posts")
+        ]},
+        { name: "Preprocessing / Feature Extraction", type: "category", children: [
+          { name: "Text", type: "subcategory", children: [
+            leaf("Tokenization"), leaf("Stop-word removal"),
+            leaf("Stemming/Lemmatization"), leaf("TF-IDF or Embeddings")
+          ]},
+          { name: "Images", type: "subcategory", children: [
+            leaf("Resize"), leaf("Normalize"), leaf("Edge detection"), leaf("CNN feature extraction")
+          ]},
+          { name: "Audio", type: "subcategory", children: [
+            leaf("Noise reduction"), leaf("MFCC"), leaf("Spectrogram")
+          ]},
+          { name: "Video", type: "subcategory", children: [
+            leaf("Frame extraction"), leaf("Object detection"), leaf("Motion analysis")
+          ]}
+        ]}
+      ]
+    },
+    {
+      name: "AI Pipeline", type: "branch", branch: "pipeline", sequence: true,
+      children: [
+        leaf("Raw Data"), leaf("Data Cleaning"), leaf("Feature Extraction"),
+        leaf("Feature Engineering"), leaf("Numerical Representation"),
+        leaf("Model Training"), leaf("Prediction")
+      ]
+    }
+  ]
+};
+
+/* ----------------------------------------------------------------------
+   2. LAYOUT — radial fan tree for taxonomy branches, arc/flow for pipeline
+---------------------------------------------------------------------- */
+const UP = new THREE.Vector3(0,1,0);
+function perpBasis(dir){
+  const arb = Math.abs(dir.y) < 0.9 ? UP : new THREE.Vector3(1,0,0);
+  const u = new THREE.Vector3().crossVectors(dir, arb).normalize();
+  const v = new THREE.Vector3().crossVectors(dir, u).normalize();
+  return [u, v];
+}
+
+const DIST_BY_DEPTH   = { 0: 7.2, 1: 5.0, 2: 4.0, 3: 3.2 };
+const CONE_BY_DEPTH   = { 0: 62, 1: 46, 2: 36, 3: 26 };
+
+function fanLayout(node, origin, dir, depth, branch){
+  node.position = origin.clone();
+  node.depth = depth;
+  node.branch = node.branch || branch;
+  if (!node.children || node.children.length === 0) return;
+  const n = node.children.length;
+  const [u, v] = perpBasis(dir);
+  const cone = THREE.MathUtils.degToRad(CONE_BY_DEPTH[depth] ?? 24);
+  const dist = DIST_BY_DEPTH[depth] ?? 2.6;
+  node.children.forEach((child, i) => {
+    const t = n === 1 ? 0 : (i / (n - 1)) - 0.5;
+    const angle = t * Math.PI * 1.9 + depth * 0.35; // slight twist per depth = less overlap
+    const localDir = new THREE.Vector3()
+      .addScaledVector(dir, Math.cos(cone))
+      .addScaledVector(u, Math.sin(cone) * Math.cos(angle))
+      .addScaledVector(v, Math.sin(cone) * Math.sin(angle))
+      .normalize();
+    const childPos = origin.clone().addScaledVector(localDir, dist);
+    fanLayout(child, childPos, localDir, depth + 1, node.branch);
+  });
+}
+
+function sequenceLayout(node, origin, dir, branch){
+  node.position = origin.clone();
+  node.depth = 0;
+  node.branch = branch;
+  const [u, v] = perpBasis(dir);
+  const n = node.children.length;
+  let cursor = origin.clone();
+  let curDir = dir.clone();
+  node.children.forEach((child, i) => {
+    const wobble = Math.sin(i * 0.9) * 0.35;
+    const step = new THREE.Vector3()
+      .addScaledVector(curDir, 1)
+      .addScaledVector(u, Math.cos(i * 0.8) * 0.5)
+      .addScaledVector(v, wobble)
+      .normalize();
+    cursor = cursor.clone().addScaledVector(step, 3.1);
+    child.position = cursor;
+    child.depth = 1;
+    child.branch = branch;
+    child.seqIndex = i + 1;
+    curDir = step;
+  });
+}
+
+const ROOT_POS = new THREE.Vector3(0,0,0);
+const dirs = {
+  structured: new THREE.Vector3(1, 0.55, 0.7).normalize(),
+  semi: new THREE.Vector3(-1, -0.25, 0.85).normalize(),
+  unstructured: new THREE.Vector3(-0.25, 0.75, -1).normalize(),
+  pipeline: new THREE.Vector3(0.65, -0.9, -0.55).normalize()
+};
+
+DATA.position = ROOT_POS; DATA.depth = -1; DATA.branch = 'root';
+DATA.children.forEach(branchNode => {
+  const dir = dirs[branchNode.branch];
+  const bpos = ROOT_POS.clone().addScaledVector(dir, DIST_BY_DEPTH[0]);
+  if (branchNode.sequence){
+    sequenceLayout(branchNode, bpos, dir, branchNode.branch);
+  } else {
+    branchNode.position = bpos;
+    branchNode.depth = 0;
+    fanLayout(branchNode, bpos, dir, 1, branchNode.branch);
+  }
+});
+
+/* flatten for iteration */
+const allNodes = [];
+const allEdges = []; // {a, b, branch, sequence}
+const parentMap = new Map();
+(function walk(node, parent){
+  allNodes.push(node);
+  if (parent){
+    allEdges.push({ a: parent, b: node, branch: node.branch, sequence: !!parent.sequence && parent === parent });
+    parentMap.set(node, parent);
+  }
+  if (node.children){
+    node.expanded = true; // every non-leaf node starts fully expanded
+    node.children.forEach(c => walk(c, node));
+  }
+})(DATA, null);
+DATA.visible = true;
+
+/* a node is visible only if every ancestor is visible AND expanded */
+function updateVisibility(){
+  const queue = [DATA];
+  while(queue.length){
+    const n = queue.shift();
+    (n.children || []).forEach(c => {
+      c.visible = n.visible && n.expanded !== false;
+      queue.push(c);
+    });
+  }
+  allNodes.forEach(n => { if (n.mesh) n.mesh.visible = n.visible; });
+  edgeGroup.children.forEach(obj => {
+    if (obj.userData.childNode) obj.visible = obj.userData.childNode.visible;
+  });
+}
+
+/* ----------------------------------------------------------------------
+   3. THREE.JS SCENE
+---------------------------------------------------------------------- */
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x06070d, 0.021);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 500);
+camera.position.set(9, 7, 15);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+wrap.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(window.innerWidth, window.innerHeight);
+labelRenderer.domElement.style.position = 'absolute';
+labelRenderer.domElement.style.top = '0px';
+labelRenderer.domElement.style.pointerEvents = 'none';
+wrap.appendChild(labelRenderer.domElement);
+
+const controls = new OrbitControls(camera, labelRenderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 4;
+controls.maxDistance = 40;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.55;
+
+/* lighting */
+scene.add(new THREE.AmbientLight(0x8899ff, 0.55));
+const key = new THREE.PointLight(0xffffff, 40, 60);
+key.position.set(10, 12, 10);
+scene.add(key);
+const rim = new THREE.PointLight(0x6ea8ff, 25, 60);
+rim.position.set(-12, -8, -10);
+scene.add(rim);
+
+/* starfield */
+(function stars(){
+  const N = 900;
+  const pos = new Float32Array(N*3);
+  for (let i=0;i<N;i++){
+    const r = 40 + Math.random()*60;
+    const th = Math.random()*Math.PI*2;
+    const ph = Math.acos((Math.random()*2)-1);
+    pos[i*3]   = r*Math.sin(ph)*Math.cos(th);
+    pos[i*3+1] = r*Math.sin(ph)*Math.sin(th);
+    pos[i*3+2] = r*Math.cos(ph);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const m = new THREE.PointsMaterial({ color:0xaab4ff, size:0.09, transparent:true, opacity:0.55 });
+  scene.add(new THREE.Points(g,m));
+})();
+
+/* ----------------------------------------------------------------------
+   4. GEOMETRY / SHAPES PER NODE TYPE
+---------------------------------------------------------------------- */
+const GEO = {
+  root: new THREE.IcosahedronGeometry(0.95, 1),
+  branch: new THREE.SphereGeometry(0.56, 28, 28),
+  category: new THREE.OctahedronGeometry(0.4, 0),
+  leaf_structured: new THREE.BoxGeometry(0.4, 0.4, 0.4),
+  leaf_semi: new THREE.TetrahedronGeometry(0.34, 0),
+  leaf_unstructured: new THREE.SphereGeometry(0.26, 18, 18),
+  leaf_pipeline: new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.22, 0.36, 4, 10) : new THREE.CylinderGeometry(0.24,0.24,0.5,14)
+};
+
+function colorFor(branch){ return COLORS[branch] ?? COLORS.root; }
+
+function shapeFor(node){
+  if (node.type === 'root') return GEO.root;
+  if (node.type === 'branch') return GEO.branch;
+  if (node.type === 'category' || node.type === 'subcategory') return GEO.category;
+  return GEO['leaf_' + node.branch] || GEO.leaf_unstructured;
+}
+
+function sizeScaleFor(node){
+  if (node.type === 'root') return 1;
+  if (node.type === 'branch') return 1;
+  if (node.type === 'category') return 1;
+  if (node.type === 'subcategory') return 0.92;
+  return 1;
+}
+
+const group = new THREE.Group();
+scene.add(group);
+
+const branchGroups = { structured: new THREE.Group(), semi: new THREE.Group(), unstructured: new THREE.Group(), pipeline: new THREE.Group() };
+Object.values(branchGroups).forEach(g => group.add(g));
+
+const nodeMeshes = [];
+const toggleEls = new Map(); // node -> its +/- DOM button, for reset-view
+
+allNodes.forEach(node => {
+  const col = new THREE.Color(colorFor(node.branch));
+  const isRoot = node.type === 'root';
+  const mat = new THREE.MeshStandardMaterial({
+    color: col,
+    emissive: col,
+    emissiveIntensity: isRoot ? 0.55 : (node.type==='branch' ? 0.9 : (node.children ? 0.65 : 1.05)),
+    roughness: 0.35,
+    metalness: 0.25
+  });
+  const geo = shapeFor(node);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(node.position);
+  mesh.scale.setScalar(sizeScaleFor(node));
+  mesh.userData.node = node;
+  node.mesh = mesh;
+  (branchGroups[node.branch] || group).add(mesh);
+  nodeMeshes.push(mesh);
+
+  // permanent labels for root / branch / category / subcategory / pipeline leaves
+  const showLabel = node.type === 'root' || node.type === 'branch' || node.type === 'category' || node.type === 'subcategory' || node.branch === 'pipeline';
+  if (showLabel){
+    const div = document.createElement('div');
+    div.className = 'perm-label';
+    const isBig = node.type === 'root' || node.type === 'branch';
+    div.style.cssText = `
+      font-family:${isBig ? "'Space Grotesk'" : "'Inter'"}, sans-serif;
+      font-weight:${isBig ? 600 : 500};
+      font-size:${node.type==='root' ? '15px' : node.type==='branch' ? '13px' : '11px'};
+      color:${node.type==='root' ? '#f4f1ea' : '#eef0f6'};
+      background:rgba(6,7,13,0.55); padding:${isBig?'4px 10px':'2px 7px'}; border-radius:6px;
+      white-space:nowrap; letter-spacing:0.01em; pointer-events:none;
+      border:1px solid rgba(255,255,255,0.08);
+      text-shadow:0 0 8px rgba(0,0,0,0.6);
+    `;
+    div.textContent = node.branch === 'pipeline' && node.seqIndex ? `${node.seqIndex} · ${node.name}` : node.name;
+    const label = new CSS2DObject(div);
+    label.position.set(0, sizeScaleFor(node)*0.55 + 0.35, 0);
+    mesh.add(label);
+  }
+
+  // +/- expand-collapse toggle for every node that has children
+  if (node.children && node.children.length){
+    const btn = document.createElement('div');
+    btn.className = 'node-toggle';
+    btn.textContent = node.expanded ? '\u2212' : '+';
+    btn.title = node.expanded ? 'Collapse' : 'Expand';
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      node.expanded = !node.expanded;
+      btn.textContent = node.expanded ? '\u2212' : '+';
+      btn.title = node.expanded ? 'Collapse' : 'Expand';
+      updateVisibility();
+    });
+    const toggle = new CSS2DObject(btn);
+    const r = sizeScaleFor(node) * 0.55;
+    toggle.position.set(r * 0.85, -r * 0.85, 0);
+    mesh.add(toggle);
+    toggleEls.set(node, btn);
+  }
+});
+
+/* ---- edges ---- */
+const edgeGroup = new THREE.Group();
+scene.add(edgeGroup);
+
+allEdges.forEach(({a, b, branch}) => {
+  const col = new THREE.Color(colorFor(branch));
+  const mid = a.position.clone().lerp(b.position, 0.5).multiplyScalar(1.06);
+  const curve = new THREE.QuadraticBezierCurve3(a.position, mid, b.position);
+  const pts = curve.getPoints(16);
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: col, transparent:true, opacity:0.42 });
+  const line = new THREE.Line(geo, mat);
+  line.userData.branch = branch;
+  line.userData.childNode = b;
+  edgeGroup.add(line);
+});
+
+/* small arrowheads along pipeline to reinforce "flow" direction */
+DATA.children.filter(n => n.sequence).forEach(pipe => {
+  let prev = pipe;
+  pipe.children.forEach(child => {
+    const dir = child.position.clone().sub(prev.position).normalize();
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.09, 0.24, 10),
+      new THREE.MeshStandardMaterial({ color: COLORS.pipeline, emissive: COLORS.pipeline, emissiveIntensity:1.2 })
+    );
+    const mid = prev.position.clone().lerp(child.position, 0.55);
+    arrow.position.copy(mid);
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+    arrow.userData.childNode = child;
+    edgeGroup.add(arrow);
+    prev = child;
+  });
+});
+
+updateVisibility(); // apply initial (fully-expanded) state now that edges exist
+
+/* ----------------------------------------------------------------------
+   5. POSTPROCESSING (bloom for the glow)
+---------------------------------------------------------------------- */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.85, 0.55, 0.15);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ----------------------------------------------------------------------
+   6. INTERACTION — hover tooltip, click focus + info panel
+---------------------------------------------------------------------- */
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const tooltip = document.getElementById('tooltip');
+const infoPanel = document.getElementById('info-panel');
+const infoTitle = document.getElementById('info-title');
+const infoMeta = document.getElementById('info-meta');
+const infoBreadcrumb = document.getElementById('info-breadcrumb');
+
+function breadcrumbFor(node){
+  const path = [];
+  let cur = node;
+  while(cur){ path.unshift(cur.name); cur = parentMap.get(cur); }
+  return path.join('  ›  ');
+}
+
+let hovered = null;
+function onPointerMove(e){
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  mouse.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(nodeMeshes, false);
+  if (hits.length){
+    const mesh = hits[0].object;
+    if (hovered !== mesh){
+      if (hovered) hovered.scale.setScalar(sizeScaleFor(hovered.userData.node));
+      hovered = mesh;
+      hovered.scale.setScalar(sizeScaleFor(mesh.userData.node) * 1.35);
+    }
+    tooltip.style.display = 'block';
+    tooltip.style.left = e.clientX + 'px';
+    tooltip.style.top = e.clientY + 'px';
+    tooltip.textContent = mesh.userData.node.name;
+    renderer.domElement.style.cursor = 'pointer';
+  } else {
+    if (hovered){ hovered.scale.setScalar(sizeScaleFor(hovered.userData.node)); hovered = null; }
+    tooltip.style.display = 'none';
+    renderer.domElement.style.cursor = 'default';
+  }
+}
+renderer.domElement.addEventListener('pointermove', onPointerMove);
+
+renderer.domElement.addEventListener('click', () => {
+  if (!hovered) return;
+  const node = hovered.userData.node;
+  infoBreadcrumb.textContent = breadcrumbFor(node);
+  infoTitle.textContent = node.name;
+  infoMeta.textContent = node.type === 'root' ? 'Root of the mind map.' :
+    node.type === 'branch' ? (node.sequence ? 'Process stage sequence.' : 'Top-level data category.') :
+    node.children ? `${node.type === 'subcategory' ? 'Sub-group' : 'Group'} · ${node.children.length} item(s)` :
+    'Detail node.';
+  infoPanel.classList.add('show');
+  focusOn(node.mesh.getWorldPosition(new THREE.Vector3()));
+});
+
+function focusOn(targetPos){
+  const startTarget = controls.target.clone();
+  const startCam = camera.position.clone();
+  const offset = camera.position.clone().sub(controls.target).normalize().multiplyScalar(Math.max(4.5, camera.position.distanceTo(controls.target)*0.55));
+  const endCam = targetPos.clone().add(offset);
+  const dur = 700; const t0 = performance.now();
+  controls.autoRotate = false;
+  (function step(now){
+    const p = Math.min(1, (now - t0) / dur);
+    const ease = 1 - Math.pow(1-p, 3);
+    controls.target.lerpVectors(startTarget, targetPos, ease);
+    camera.position.lerpVectors(startCam, endCam, ease);
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+/* ----------------------------------------------------------------------
+   7. LEGEND TOGGLES, SEARCH, BUTTONS
+---------------------------------------------------------------------- */
+document.querySelectorAll('.legend-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const b = item.dataset.branch;
+    const grp = branchGroups[b];
+    grp.visible = !grp.visible;
+    item.classList.toggle('off', !grp.visible);
+  });
+});
+
+document.getElementById('search-input').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  allNodes.forEach(node => {
+    if (!node.mesh) return;
+    const match = q.length === 0 || node.name.toLowerCase().includes(q);
+    const mat = node.mesh.material;
+    mat.emissiveIntensity = match ? (node.type==='branch' ? 0.9 : node.type==='root'? 0.55 : (node.children?0.65:1.05)) : 0.08;
+    mat.opacity = match ? 1 : 0.15;
+    mat.transparent = !match;
+  });
+});
+
+document.getElementById('btn-rotate').addEventListener('click', (e) => {
+  controls.autoRotate = !controls.autoRotate;
+  e.currentTarget.classList.toggle('active', controls.autoRotate);
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  controls.autoRotate = true;
+  document.getElementById('btn-rotate').classList.add('active');
+  document.getElementById('search-input').value = '';
+  allNodes.forEach(node => {
+    if (!node.mesh) return;
+    node.mesh.material.opacity = 1; node.mesh.material.transparent = false;
+    node.mesh.material.emissiveIntensity = node.type==='branch'?0.9:node.type==='root'?0.55:(node.children?0.65:1.05);
+  });
+  Object.entries(branchGroups).forEach(([k,g]) => { g.visible = true; });
+  document.querySelectorAll('.legend-item').forEach(i => i.classList.remove('off'));
+  allNodes.forEach(n => { if (n.children) n.expanded = true; });
+  toggleEls.forEach((btn, n) => { btn.textContent = '\u2212'; btn.title = 'Collapse'; });
+  updateVisibility();
+  infoPanel.classList.remove('show');
+  focusOn(new THREE.Vector3(0,0,0));
+  const startCam = camera.position.clone();
+  const endCam = new THREE.Vector3(9,7,15);
+  const t0 = performance.now();
+  (function step(now){
+    const p = Math.min(1,(now-t0)/700); const ease = 1-Math.pow(1-p,3);
+    camera.position.lerpVectors(startCam, endCam, ease);
+    if(p<1) requestAnimationFrame(step);
+  })(t0);
+});
+
+/* ----------------------------------------------------------------------
+   8. RESIZE + RENDER LOOP
+---------------------------------------------------------------------- */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  labelRenderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  nodeMeshes.forEach((m, i) => {
+    if (m !== hovered) m.rotation.y = t * 0.25 + i;
+    m.position.y = m.userData.node.position.y + Math.sin(t*0.6 + i) * 0.05;
+  });
+  controls.update();
+  composer.render();
+  labelRenderer.render(scene, camera);
+}
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const l = document.getElementById('loading');
+    l.style.opacity = '0';
+    setTimeout(()=> l.remove(), 500);
+  }, 400);
+});
+
+animate();
+</script>
+</body>
+</html>
